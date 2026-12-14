@@ -701,9 +701,15 @@ SELECT DATE_FORMAT(NOW(), '%Y-%m-%d')   AS today,
     },
     async initPlay(){
       try{
+        // 文件曾从 .mjs 重命名为 .js。若 CDN 仍缓存着重命名前的目录状态，
+        // 新的 .js 会返回陈旧的 404；此时自动回退到旧的 .mjs，保证 playground 可用。
+        const importWithFallback=async(newPath,oldPath)=>{
+          try{ return await import(newPath); }
+          catch(e){ return await import(oldPath); }
+        };
         const [wasmMod,sqlMod]=await Promise.all([
-          import('./jsql-wasm/browser.js'),
-          import('./jsql-sql.browser.js'),
+          importWithFallback('./jsql-wasm/browser.js','./jsql-wasm/browser.mjs'),
+          importWithFallback('./jsql-sql.browser.js','./jsql-sql.browser.mjs'),
         ]);
         const JSQL=wasmMod.JSQL||wasmMod.default;
         this._exec=sqlMod.executeSQL;
