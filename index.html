@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSQL — Hybrid SQL Engine in JavaScript</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+<style>
+:root{
+  --bg:#0a0e17;
+  --bg2:#0f1420;
+  --card:#121828;
+  --ink:#e8ecf5;
+  --grey:#8b93a7;
+  --line:rgba(255,255,255,.08);
+  --grad:linear-gradient(135deg,#22d3ee 0%,#818cf8 50%,#e879f9 100%);
+  --cyan:#22d3ee; --purple:#818cf8; --pink:#e879f9; --yellow:#fbbf24; --green:#34d399;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:rgba(129,140,248,.4)}
+a{color:inherit;text-decoration:none}
+.gtext{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- nav ---------- */
+nav{position:fixed;inset:0 0 auto;z-index:50;display:flex;justify-content:space-between;align-items:center;padding:0 44px;height:66px;backdrop-filter:blur(16px);background:rgba(10,14,23,.7);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.04em}
+.logo .dot{width:26px;height:26px;border-radius:8px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;font-weight:800}
+nav .links{display:flex;gap:28px;font-size:13px;color:var(--grey)}
+nav .links a:hover{color:var(--ink)}
+nav .cta{background:var(--grad);color:#fff;font-size:13px;font-weight:600;padding:9px 22px;border-radius:10px}
+@media(max-width:900px){nav .links{display:none}}
+
+/* ---------- common ---------- */
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+.sec{padding:96px 0}
+.sec-head{margin-bottom:52px}
+.sec-head .k{font-size:12px;letter-spacing:.32em;color:var(--cyan);text-transform:uppercase;margin-bottom:14px}
+.sec-head h2{font-size:clamp(28px,4vw,44px);font-weight:700;letter-spacing:-.02em}
+.sec-head p{color:var(--grey);margin-top:12px;font-size:15px;line-height:1.8}
+.chip{display:inline-flex;align-items:center;gap:8px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.25);color:var(--cyan);font-size:12px;padding:6px 14px;border-radius:99px}
+
+/* ---------- hero ---------- */
+.hero{min-height:100vh;display:flex;align-items:center;position:relative;overflow:hidden;padding-top:66px}
+.hero::before{content:"";position:absolute;width:720px;height:720px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.13),transparent 65%);top:-260px;right:-180px}
+.hero::after{content:"";position:absolute;width:640px;height:640px;border-radius:50%;background:radial-gradient(circle,rgba(232,121,249,.1),transparent 65%);bottom:-280px;left:-200px}
+.hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:center}
+@media(max-width:960px){.hero .wrap{grid-template-columns:1fr}}
+.hero .tags{display:flex;gap:10px;margin-bottom:26px;flex-wrap:wrap}
+.hero h1{font-size:clamp(38px,5.6vw,68px);font-weight:800;letter-spacing:-.03em;line-height:1.12}
+.hero .sub{color:var(--grey);font-size:16px;line-height:1.9;margin:24px 0 34px;max-width:560px}
+.hero .sub b{color:var(--ink)}
+.hero .acts{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--grad);color:#fff;font-size:14px;font-weight:600;padding:14px 30px;border-radius:12px;border:0;cursor:pointer;transition:.25s;font-family:inherit}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 34px rgba(129,140,248,.35)}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.18)}
+.btn.ghost:hover{border-color:var(--cyan);box-shadow:none}
+/* typewriter terminal */
+.term{background:#0b101d;border:1px solid rgba(129,140,248,.3);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 60px rgba(129,140,248,.08)}
+.term .bar{display:flex;align-items:center;gap:8px;padding:13px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+.term .bar i{width:11px;height:11px;border-radius:50%}
+.term .bar i:nth-child(1){background:#ff5f57}.term .bar i:nth-child(2){background:#febc2e}.term .bar i:nth-child(3){background:#28c840}
+.term .bar .tt{margin-left:10px;font-size:12px;color:var(--grey);font-family:monospace}
+.term .body{padding:22px;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;line-height:2;min-height:210px}
+.term .body .p{color:var(--green)}
+.term .body .cmd{color:var(--ink)}
+.term .body .caret{display:inline-block;width:8px;height:16px;background:var(--cyan);vertical-align:-3px;animation:blink 1s steps(2) infinite}
+.term .body .out{color:var(--grey)}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- stats bar ---------- */
+.stats{border-block:1px solid var(--line);background:rgba(255,255,255,.015)}
+.stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding-block:34px}
+@media(max-width:800px){.stats .wrap{grid-template-columns:1fr 1fr}}
+.stat .n{font-size:clamp(24px,3vw,38px);font-weight:800}
+.stat .t{font-size:12px;color:var(--grey);letter-spacing:.14em;margin-top:4px;text-transform:uppercase}
+
+/* ---------- Bento ---------- */
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.feat{grid-column:span 1;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;position:relative;overflow:hidden;transition:.3s}
+.feat:hover{transform:translateY(-4px);border-color:rgba(129,140,248,.45);box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.feat.w2{grid-column:span 2}
+@media(max-width:960px){.bento{grid-template-columns:1fr 1fr}.feat.w2{grid-column:span 2}}
+@media(max-width:560px){.bento{grid-template-columns:1fr}.feat,.feat.w2{grid-column:span 1}}
+.feat .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(129,140,248,.12);margin-bottom:18px}
+.feat h3{font-size:17px;font-weight:700;margin-bottom:8px}
+.feat p{font-size:13px;color:var(--grey);line-height:1.8}
+.feat .glow{position:absolute;width:200px;height:200px;border-radius:50%;filter:blur(70px);opacity:.14;right:-60px;top:-60px;background:var(--grad)}
+.feat .mini{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+.feat .mini span{font-size:11px;color:var(--grey);border:1px solid var(--line);padding:4px 10px;border-radius:99px}
+
+/* ---------- Quick Start ---------- */
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.tabs button{background:var(--card);border:1px solid var(--line);color:var(--grey);font-size:13px;padding:10px 20px;border-radius:10px;cursor:pointer;font-family:inherit;transition:.2s}
+.tabs button.on{color:#fff;border-color:transparent;background:var(--grad)}
+.codebox{position:relative}
+pre.code{background:#0b101d;border:1px solid var(--line);border-radius:14px;padding:26px 28px;font-size:13.5px;line-height:1.95;overflow:auto;font-family:"SF Mono",Menlo,Consolas,monospace}
+.copy{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--grey);font-size:12px;padding:6px 14px;border-radius:8px;cursor:pointer;font-family:inherit}
+.copy:hover{color:#fff;border-color:var(--purple)}
+pre .c{color:#5b6478}pre .k{color:#c792ea}pre .s{color:#a5e8b0}pre .r{color:#82aaff}pre .n{color:#f78c6c}
+
+/* ---------- compatibility matrix ---------- */
+.matrix{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:800px){.matrix{grid-template-columns:1fr 1fr}}
+.mx{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;text-align:center;transition:.25s}
+.mx:hover{border-color:rgba(34,211,238,.4)}
+.mx .mname{font-size:15px;font-weight:700}
+.mx .mport{font-size:12px;color:var(--grey);font-family:monospace;margin:6px 0 10px}
+.mx .ok{color:var(--green);font-size:13px;letter-spacing:.1em}
+.mx .ver{font-size:11px;color:var(--grey);margin-top:6px}
+
+/* ---------- Benchmark ---------- */
+.bench{display:flex;flex-direction:column;gap:26px}
+.brow .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.brow .op{font-size:15px;font-weight:700}
+.brow .op small{color:var(--grey);font-weight:400;margin-left:10px;font-size:12px}
+.brow .val{font-size:20px;font-weight:800}
+.brow .track{height:10px;background:rgba(255,255,255,.05);border-radius:99px;overflow:hidden}
+.brow .fill{height:100%;border-radius:99px;background:var(--grad);width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.bnote{font-size:12px;color:#5b6478;margin-top:22px}
+
+/* ---------- playground ---------- */
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:34px}
+@media(max-width:900px){.pg{grid-template-columns:1fr}}
+.pgbox{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.pgbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02);flex-wrap:wrap}
+.pgdot{width:9px;height:9px;border-radius:99px;flex:none}
+.d-r{background:#ff5f57}.d-y{background:#febc2e}.d-g{background:#28c840}
+.pgbar .t{font-size:12px;color:var(--grey);margin-left:6px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.pgbar .sp{flex:1}
+.chip{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--grey);cursor:pointer;transition:.18s;font-family:inherit}
+.chip:hover{color:var(--ink);border-color:rgba(255,255,255,.2)}
+.chip.on{background:var(--grad);border-color:transparent;color:#0a0e17;font-weight:700}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.pgsql{flex:1;min-height:290px;width:100%;background:transparent;border:0;outline:0;resize:none;padding:16px;
+  font:13.5px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);caret-color:var(--cyan);tab-size:2}
+.pgout{flex:1;min-height:290px;max-height:420px;overflow:auto;padding:0;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.pgmeta{display:flex;align-items:center;gap:12px;padding:9px 12px;border-top:1px solid var(--line);font-size:11.5px;color:var(--grey);flex-wrap:wrap}
+.pgmeta .ok{color:var(--green)}.pgmeta .er{color:#f87171}
+.pgtbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.pgtbl th{position:sticky;top:0;background:var(--bg2);color:var(--cyan);font-weight:600;text-align:left;
+  padding:8px 11px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px;letter-spacing:.03em}
+.pgtbl td{padding:7px 11px;border-bottom:1px solid rgba(255,255,255,.04);color:var(--ink);white-space:nowrap}
+.pgtbl tr:hover td{background:rgba(130,140,248,.07)}
+.pgtbl td.n{color:var(--yellow);font-family:inherit}
+.pgnil{padding:34px 18px;text-align:center;color:#5b6478;font-size:12.5px;line-height:1.9}
+.pgnil b{display:block;color:var(--grey);font-size:13.5px;margin-bottom:6px;font-family:inherit}
+.pgbar2{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);background:rgba(255,255,255,.02);flex-wrap:wrap}
+.pghint{font-size:11px;color:#5b6478;font-family:ui-monospace,Menlo,Consolas,monospace}
+.runbtn{font-size:12px;font-weight:700;padding:6px 15px;border-radius:8px;border:0;cursor:pointer;
+  background:var(--grad);color:#0a0e17;font-family:inherit;transition:.18s}
+.runbtn:hover{filter:brightness(1.12)}
+.runbtn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.pgnote{margin-top:16px;font-size:12.5px;color:#5b6478;line-height:1.85}
+.pgnote code{background:rgba(255,255,255,.06);padding:1.5px 6px;border-radius:4px;color:var(--cyan);
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+
+/* ---------- footer ---------- */
+footer{border-top:1px solid var(--line);padding:44px;text-align:center;font-size:13px;color:var(--grey)}
+footer b{color:var(--ink)}
+
+/* ---------- reveal ---------- */
+.rv{opacity:0;transform:translateY(30px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div id="app">
+
+<nav>
+  <a class="logo" href="#top"><span class="dot">J</span>JSQL</a>
+  <div class="links">
+    <a href="#feat">Features</a><a href="#start">Quick Start</a><a href="#play">Playground</a><a href="#compat">Compatibility</a><a href="#bench">Benchmarks</a>
+  </div>
+  <a class="cta" href="https://github.com/vexify-org/JSQL-neo" target="_blank">GitHub</a>
+</nav>
+
+<!-- HERO -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <div class="tags">
+        <span class="chip">Rust HybridEngine</span>
+        <span class="chip">v{{ pkg?.version || '…' }}</span>
+        <span class="chip">{{ depLabel }}</span>
+      </div>
+      <h1>Runs in JavaScript<br><span class="gtext">Hybrid SQL Engine</span></h1>
+      <p class="sub">
+        Powered by Rust, with <b>Native N-API → WASM → Pure JS</b> three-layer automatic fallback.
+        One SQL dialect, speaking native wire protocol to <b>MySQL / PostgreSQL / MongoDB / Redis</b> —
+        from the browser all the way to the server kernel.
+      </p>
+      <div class="acts">
+        <button class="btn" @click="go('start')">Quick Start →</button>
+        <button class="btn ghost" @click="go('feat')">See Features</button>
+      </div>
+    </div>
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i><span class="tt">{{terms[termIdx]}}</span></div>
+      <div class="body">
+        <div><span class="p">$</span> <span class="cmd">{{typed}}<span class="caret"></span></span></div>
+        <div class="out" v-if="showOut">→ jsql-neo@{{ pkg?.version || '…' }} connected · engine=native</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- stats bar (live npm) -->
+<div class="stats">
+  <div class="wrap">
+    <div class="stat" v-for="s in liveStats"><div class="n gtext">{{s.n}}</div><div class="t">{{s.t}}</div></div>
+  </div>
+</div>
+
+<!-- Bento features -->
+<section class="sec" id="feat">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="k">Features</div>
+      <h2>One engine, <span class="gtext">everything</span></h2>
+      <p>Everything the README promises, laid out here one by one.</p>
+    </div>
+    <div class="bento">
+      <div class="feat rv" v-for="f in feats" :class="{w2:f.wide}">
+        <div class="glow"></div>
+        <div class="ic" v-html="f.icon"></div>
+        <h3>{{f.title}}</h3>
+        <p>{{f.desc}}</p>
+        <div class="mini" v-if="f.tags"><span v-for="t in f.tags">{{t}}</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Quick Start -->
+<section class="sec" id="start" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="k">Quick Start</div>
+      <h2>On the highway in <span class="gtext">60 seconds</span></h2>
+    </div>
+    <div class="rv">
+      <div class="tabs">
+        <button v-for="t in tabs" :class="{on:tab===t.id}" @click="tab=t.id">{{t.label}}</button>
+      </div>
+      <div class="codebox">
+        <button class="copy" @click="copy">Copy</button>
+        <pre class="code"><code v-html="cur.code"></code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- compatibility matrix -->
+<section class="sec" id="compat">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="k">Compatibility</div>
+      <h2>Speaking the <span class="gtext">native tongue</span> of four databases</h2>
+      <p>Built-in byte-sniffing layer — clients talk to JSQL directly without changing a line of code.</p>
+    </div>
+    <div class="matrix rv">
+      <div class="mx" v-for="p in protos">
+        <div class="mname">{{p.name}}</div>
+        <div class="mport">:{{p.port}}</div>
+        <div class="ok">✓ Supported</div>
+        <div class="ver">{{p.note}}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Playground -->
+<section class="sec" id="play">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="k">Live Playground</div>
+      <h2>Run SQL right in your browser</h2>
+      <p>These are not preset fake data — the page loads a <b>Rust/WASM engine</b> and a <b>SQL parser</b>;
+         the whole chain runs in your own browser, no backend, no network requests. Edit the SQL freely and hit Run.</p>
+    </div>
+
+    <div class="pg rv">
+      <!-- left: editor -->
+      <div class="pgbox">
+        <div class="pgbar">
+          <span class="pgdot d-r"></span><span class="pgdot d-y"></span><span class="pgdot d-g"></span>
+          <span class="t">query.sql</span>
+          <span class="sp"></span>
+          <button class="chip" @click="resetDB" :disabled="busy || !ready" title="Clear and rebuild sample database">Reset</button>
+        </div>
+        <div class="pgbar" style="border-top:1px solid var(--line)">
+          <button v-for="s in samples" :key="s.id" class="chip" :class="{on:sample===s.id}"
+                  @click="pick(s.id)" :disabled="busy || !ready">{{ s.label }}</button>
+        </div>
+        <textarea class="pgsql" v-model="sql" spellcheck="false" :disabled="!ready"
+                  @keydown.ctrl.enter.prevent="run()" @keydown.meta.enter.prevent="run()"></textarea>
+        <div class="pgbar2">
+          <button class="runbtn" @click="run()" :disabled="busy || !ready">
+            {{ busy ? 'Running…' : '▶ Run' }}
+          </button>
+          <span class="pghint" v-if="ready">Ctrl / ⌘ + Enter</span>
+          <span class="pghint" v-else-if="status==='loading'">Loading engine…</span>
+          <span class="pghint" v-else style="color:#f87171">Engine failed to load</span>
+        </div>
+      </div>
+
+      <!-- right: results -->
+      <div class="pgbox">
+        <div class="pgbar">
+          <span class="t">result</span>
+          <span class="sp"></span>
+          <span class="pghint" v-if="lastSql">{{ rows.length }} rows · {{ elapsed }} ms</span>
+        </div>
+        <div class="pgout">
+          <!-- engine not ready -->
+          <div class="pgnil" v-if="status==='loading'">
+            <b>Loading WASM engine…</b>
+            ~300KB on first load, then served from browser cache
+          </div>
+          <div class="pgnil" v-else-if="status==='error'">
+            <b>Engine failed to load</b>
+            {{ err }}<br><br>
+            Serve this directory over HTTP (the Playground loads .wasm / .js via relative paths);<br>
+            double-clicking index.html directly gets blocked by the browser's file:// policy.
+          </div>
+          <!-- error -->
+          <div class="pgnil" v-else-if="sqlErr">
+            <b style="color:#f87171">SQL Error</b>{{ err }}
+          </div>
+          <!-- results table -->
+          <table class="pgtbl" v-else-if="cols.length">
+            <thead><tr><th v-for="c in cols" :key="c"># {{ c }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(r,i) in rows" :key="i">
+                <td v-for="(c,j) in cols" :key="j" :class="{n:typeof r[c]==='number'}">{{ cell(r[c]) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="pgnil" v-else>
+            <b>No results yet</b>
+            Pick a sample on the left, or write your own SQL then press Ctrl / ⌘ + Enter
+          </div>
+        </div>
+        <div class="pgmeta" v-if="lastSql">
+          <span class="ok" v-if="!sqlErr">✓ Success</span>
+          <span class="er" v-else>✗ Failed</span>
+          <span v-if="stmtCount > 1">{{ stmtCount }} statements</span>
+          <span>{{ rows.length }} rows</span>
+          <span style="margin-left:auto;color:#5b6478">SQLite-compatible · HybridEngine</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pgnote rv">
+      Stack: <code>Rust → WASM</code> provides storage & indexes, <code>SQL parser</code> compiles the expression tree — the same code path as the Node side,
+      so results here match the server exactly. Samples cover JOIN / aggregate / PostgreSQL dialect (<code>@&gt;</code> <code>-&gt;&gt;</code> <code>?</code> <code>~*</code>)
+      and built-in date functions.
+    </div>
+  </div>
+</section>
+
+<!-- Benchmark -->
+<section class="sec" id="bench" style="background:var(--bg2)">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="k">Benchmarks</div>
+      <h2>Numbers don't <span class="gtext">lie</span></h2>
+    </div>
+    <div class="bench rv" ref="benchEl">
+      <div class="brow" v-for="b in benchs">
+        <div class="top">
+          <div class="op">{{b.op}}<small>{{b.note}}</small></div>
+          <div class="val gtext">{{benchOn?fmt(b.val):'0'}} <small style="color:var(--grey);font-weight:400">ops/s</small></div>
+        </div>
+        <div class="track"><div class="fill" :style="{width:(benchOn?b.pct:0)+'%'}"></div></div>
+      </div>
+    </div>
+    <p class="bnote rv">* v{{ pkg?.version || '…' }} · Node 22 · single process · in-memory dataset. Numbers vary with hardware, the order of magnitude does not.</p>
+  </div>
+</section>
+
+<footer>
+  <div><b>JSQL</b> v{{ pkg?.version || '…' }} · Rust HybridEngine · from browser to server kernel</div>
+  <div style="margin-top:8px">© 2021-2026 vexify-org · {{ pkg?.license || 'Apache-2.0' }} License</div>
+</footer>
+
+</div>
+
+<script>
+const {createApp} = Vue;
+const ICONS = {
+  engine:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/></svg>',
+  proto:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.8"><rect x="2" y="4" width="20" height="7" rx="2"/><rect x="2" y="13" width="20" height="7" rx="2"/><circle cx="6" cy="7.5" r="1" fill="#22d3ee"/><circle cx="6" cy="16.5" r="1" fill="#22d3ee"/></svg>',
+  fn:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e879f9" stroke-width="1.8"><path d="M4 18c2 0 2-12 4-12s2 12 4 12 2-12 4-12 2 12 4 12"/></svg>',
+  zero:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg>',
+  browser:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/></svg>',
+  io:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>',
+  cli:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="1.8"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M6 9l3 3-3 3M12 15h6"/></svg>',
+  safe:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e879f9" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+};
+createApp({
+  data(){return{
+    tab:'install',
+    benchOn:false,
+
+    // ---------- npm dynamic data ----------
+    pkg: null,              // registry.npmjs.org/jsql-neo/latest
+    weeklyDownloads: null,  // api.npmjs.org downloads
+    loadError: '',          // fetch failure info (silent fallback)
+
+    // typewriter
+    terms:['mysql -h jsql.local -P 3306','psql -h jsql.local -p 5432','mongosh jsql.local:27017','redis-cli -h jsql.local -p 6379'],
+    termIdx:0, typed:'', showOut:false, _typeTimer:null,
+
+    feats:[
+      {wide:true,icon:ICONS.engine,title:'Hybrid Engine',desc:'Three-layer power backed by Rust: Native N-API at full output, WASM to accelerate the browser, and pure JavaScript as the fallback — anywhere that runs JS can run JSQL, auto-downgrade, never offline.',tags:['Native N-API','WebAssembly','Pure JS']},
+      {wide:true,icon:ICONS.proto,title:'Wire Protocol',desc:'Not just a library — a built-in byte-sniffing layer that speaks the dialect of four databases. mysql / psql / mongosh / redis-cli connect as-is, no code changes, and you are on JSQL.',tags:['MySQL :3306','PostgreSQL :5432','MongoDB :27017','Redis :6379']},
+      {icon:ICONS.fn,title:'89+ SQL functions',desc:'Aggregate, window, string, date, math — common functions covered, plus SQL Server style dialects.'},
+      {icon:ICONS.zero,title:'Zero dependencies',desc:'Ready after npm install — no native compilation, no external deps, no worries.'},
+      {icon:ICONS.browser,title:'Browser-ready',desc:'Dual form (pure JS / WASM), include via CDN and go — SQL over local storage in the frontend.'},
+      {icon:ICONS.io,title:'Import / Export',desc:'importFromCSV / exportFromJSON — data in and out, end to end.'},
+      {icon:ICONS.cli,title:'CLI terminal',desc:'npx into an interactive shell, table output, query without writing code.'},
+      {icon:ICONS.safe,title:'Hardened security',desc:'Rewrote splitStatements — 64MB giant statements no longer OOM; type checks + length caps double-protect.'},
+    ],
+    tabs:[
+      {id:'install',label:'Install',code:
+`<span class="c"># One-line install (Linux / macOS)</span>
+<span class="k">curl</span> -fsSL https://jsql.vexify.top/setup | <span class="k">bash</span>
+
+<span class="c"># Windows PowerShell</span>
+<span class="k">iwr</span> https://jsql.vexify.top/setup?ps1 | <span class="k">iex</span>
+
+<span class="c"># Or use npm</span>
+<span class="k">npm</span> install jsql-neo`},
+      {id:'demo',label:'30s Demo',code:
+`<span class="k">import</span> { JSQL } <span class="k">from</span> <span class="s">'jsql-neo'</span>;
+
+<span class="k">const</span> db = <span class="k">new</span> JSQL();
+db.<span class="r">exec</span>(<span class="s">\`CREATE TABLE hero (id INT, name TEXT)\`</span>);
+db.<span class="r">exec</span>(<span class="s">\`INSERT INTO hero VALUES (1,'JSQL')\`</span>);
+console.<span class="r">log</span>(db.<span class="r">exec</span>(<span class="s">\`SELECT * FROM hero\`</span>));
+<span class="c">// [{ id: 1, name: 'JSQL' }]</span>`},
+      {id:'cli',label:'CLI',code:
+`<span class="c"># Jump straight into the interactive shell</span>
+<span class="k">npx</span> jsql-neo cli
+
+jsql&gt; <span class="r">SELECT</span> <span class="r">count</span>(*) <span class="k">FROM</span> orders <span class="k">WHERE</span> amount &gt; 100;
+<span class="c">+----------+</span>
+<span class="c">| count(*) |</span>
+<span class="c">+----------+</span>
+<span class="c">|     8241 |</span>
+<span class="c">+----------+</span>`},
+      {id:'browser',label:'Browser',code:
+`<span class="c">&lt;!-- CDN include, works out of the box --&gt;</span>
+&lt;<span class="k">script</span> <span class="r">src</span>=<span class="s">"https://unpkg.com/jsql-neo/dist/jsql.min.js"</span>&gt;&lt;/<span class="k">script</span>&gt;
+
+&lt;<span class="k">script</span>&gt;
+  <span class="k">const</span> db = <span class="k">new</span> JSQL.<span class="r">exec</span>(<span class="s">\`SELECT 1+1\`</span>);
+&lt;/<span class="k">script</span>&gt;`},
+      {id:'proto',label:'Wire Protocol',code:
+`<span class="c"># One SQL, the "native tongue" of four databases</span>
+mysql      <span class="k">→</span>  JSQL <span class="r">@</span>:3306   <span class="c"># Classic Protocol</span>
+psql       <span class="k">→</span>  JSQL <span class="r">@</span>:5432   <span class="c"># Extended Protocol</span>
+mongosh    <span class="k">→</span>  JSQL <span class="r">@</span>:27017   <span class="c"># OP_MSG</span>
+redis-cli  <span class="k">→</span>  JSQL <span class="r">@</span>:6379   <span class="c"># RESP</span>`},
+    ],
+    protos:[
+      {name:'MySQL',port:3306,note:'Classic Protocol'},
+      {name:'PostgreSQL',port:5432,note:'Extended Protocol'},
+      {name:'MongoDB',port:27017,note:'OP_MSG'},
+      {name:'Redis',port:6379,note:'RESP2 / RESP3'},
+    ],
+    benchs:[
+      {op:'SELECT',note:'Full scan · 10k rows',val:621905,pct:100},
+      {op:'DELETE',note:'Batch delete',val:108244,pct:17.4},
+      {op:'INSERT',note:'Batch insert',val:82410,pct:13.3},
+    ],
+
+    // ---------- Playground ----------
+    status:'loading',
+    err:'',
+    sqlErr:'',
+    busy:false,
+    sql:'',
+    lastSql:'',
+    stmtCount:0,
+    sample:'basic',
+    rows:[], cols:[], elapsed:0,
+    _db:null, _exec:null, _split:null,
+    samples:[
+      {id:'basic',label:'Basic query · Sort',sql:
+`-- Data is ready (seeded on page load), just query
+SELECT * FROM hero ORDER BY score DESC;`},
+      {id:'crud',label:'Write · Update · Delete',sql:
+`-- Full INSERT / UPDATE / DELETE flow
+INSERT INTO hero (id, name, score, team)
+  VALUES (7, 'Tank',  90, 'edge');
+
+UPDATE hero SET score = score + 3 WHERE name = 'Cypher';
+
+DELETE FROM hero WHERE score < 80;
+
+SELECT id, name, score, team FROM hero ORDER BY id;`},
+      {id:'agg',label:'Aggregate · Group · HAVING',sql:
+`-- GROUP BY + HAVING + aggregate functions
+SELECT team,
+       COUNT(*)            AS members,
+       ROUND(AVG(score), 1) AS avg_score,
+       MAX(score)          AS best
+FROM hero
+GROUP BY team
+HAVING COUNT(*) >= 2
+ORDER BY avg_score DESC;`},
+      {id:'join',label:'JOIN · Correlated subquery',sql:
+`-- One-to-many JOIN + EXISTS correlated subquery
+SELECT o.id, c.name AS customer, o.total
+FROM orders o
+JOIN customers c ON c.id = o.cust_id
+WHERE EXISTS (
+  SELECT 1 FROM orders x
+  WHERE x.cust_id = o.cust_id AND x.total > 300
+)
+ORDER BY o.total DESC;`},
+      {id:'pg',label:'PG dialect · JSON · Regex',sql:
+`-- PostgreSQL dialect: @> (JSON contains) / ->> (get key) / ? (key exists) / ~* (regex, case-insensitive)
+-- Note: in ~* the left side is the matched column and the right side is the regex (PG semantics)
+SELECT name,
+       profile->>'city' AS city,
+       tags
+FROM members
+WHERE profile @> '{"vip":true}'     -- JSON contains
+  AND tags ~* 'rust'                 -- regex match on array text
+ORDER BY name;`},
+      {id:'date',label:'Date functions',sql:
+`-- Built-in date functions
+SELECT DATE_FORMAT(NOW(), '%Y-%m-%d')   AS today,
+       DATEDIFF('2026-08-12','2026-08-01') AS diff_days,
+       LAST_DAY('2026-02-10')            AS month_end,
+       TO_CHAR(NOW(), 'YYYY')            AS year,
+       TIMESTAMPDIFF(MONTH,'2026-01-31','2026-03-01') AS m_diff;`},
+    ],
+    _seed:[
+      `CREATE TABLE hero (id INT PRIMARY KEY, name TEXT, score INT, team TEXT)`,
+      `INSERT INTO hero (id,name,score,team) VALUES
+        (1,'JSQL',95,'core'),(2,'Neo',88,'core'),(3,'Trinity',91,'edge'),
+        (4,'Morpheus',73,'edge'),(5,'Oracle',97,'core'),(6,'Cypher',84,'edge')`,
+      `CREATE TABLE customers (id INT PRIMARY KEY, name TEXT, city TEXT)`,
+      `INSERT INTO customers (id,name,city) VALUES
+        (1,'Zhang Wei','Beijing'),(2,'Li Na','Shanghai'),(3,'Wang Fang','Guangzhou')`,
+      `CREATE TABLE orders (id INT PRIMARY KEY, cust_id INT, total INT)`,
+      `INSERT INTO orders (id,cust_id,total) VALUES
+        (1,1,120),(2,1,480),(3,2,350),(4,2,90),(5,3,760)`,
+      `CREATE TABLE members (name TEXT, profile TEXT, tags TEXT, age INT)`,
+      `INSERT INTO members (name,profile,tags,age) VALUES
+        ('alice','{"vip":true,"city":"SF"}','["rust","wasm"]',29),
+        ('bob',  '{"vip":false,"city":"NY"}','["go","rust"]',34),
+        ('carol','{"vip":true,"city":"SF"}','["rust","sql"]',41)`,
+    ],
+  }},
+  computed:{
+    cur(){return this.tabs.find(t=>t.id===this.tab)},
+    ready(){return this.status==='ready'},
+
+    // dependency count (null = unknown)
+    depCount(){
+      if(!this.pkg) return null;
+      return Object.keys(this.pkg.dependencies || {}).length;
+    },
+    depLabel(){
+      const n = this.depCount;
+      if(n === null) return 'Zero dependencies';
+      return n === 0 ? 'Zero dependencies' : n + ' dependencies';
+    },
+
+    // stats bar: all from npm, with fallback text while loading / on failure
+    liveStats(){
+      const pending = !this.pkg && !this.loadError;
+      const dash = pending ? '…' : '—';
+      if(!this.pkg){
+        return [
+          {n: dash, t:'VERSION'},
+          {n: dash, t:'DEPENDENCIES'},
+          {n: dash, t:'LICENSE'},
+          {n: dash, t:'WEEKLY DOWNLOADS'},
+        ];
+      }
+      return [
+        {n: this.pkg.version || '—', t:'VERSION'},
+        {n: String(this.depCount), t:'DEPENDENCIES'},
+        {n: this.pkg.license || '—', t:'LICENSE'},
+        {n: this.weeklyDownloads != null ? this.fmt(this.weeklyDownloads) : '…', t:'WEEKLY DOWNLOADS'},
+      ];
+    },
+  },
+  methods:{
+    go(id){document.getElementById(id)?.scrollIntoView({behavior:'smooth'})},
+    fmt(n){return Number(n).toLocaleString('en-US')},
+    copy(){
+      const tmp=document.createElement('div');tmp.innerHTML=this.cur.code;
+      navigator.clipboard?.writeText(tmp.textContent.trim());
+    },
+    typeLoop(){
+      const full=this.terms[this.termIdx];
+      let i=0;this.showOut=false;this.typed='';
+      const type=()=>{
+        if(i<=full.length){this.typed=full.slice(0,i++);this._typeTimer=setTimeout(type,65)}
+        else{this.showOut=true;this._typeTimer=setTimeout(()=>{
+          this.termIdx=(this.termIdx+1)%4;this.typeLoop()
+        },1800)}
+      };
+      type();
+    },
+
+    // ---------- npm dynamic data ----------
+    async fetchNpmData(){
+      const ctl = new AbortController();
+      const timer = setTimeout(()=>ctl.abort(), 6000);
+      try{
+        // primary: package metadata. On failure the whole thing degrades
+        const metaRes = await fetch('https://registry.npmjs.org/jsql-neo/latest', {signal: ctl.signal});
+        if(!metaRes.ok) throw new Error('registry HTTP ' + metaRes.status);
+        this.pkg = await metaRes.json();
+
+        // secondary: weekly downloads. Silent on failure, doesn't affect version info
+        try{
+          const dlRes = await fetch('https://api.npmjs.org/downloads/point/last-week/jsql-neo', {signal: ctl.signal});
+          if(dlRes.ok){
+            const dl = await dlRes.json();
+            if(typeof dl.downloads === 'number') this.weeklyDownloads = dl.downloads;
+          }
+        }catch(_){}
+      }catch(e){
+        this.loadError = String(e && e.message || e).slice(0,160);
+      }finally{
+        clearTimeout(timer);
+      }
+    },
+
+    // ---------- Playground ----------
+    cell(v){
+      if(v===null||v===undefined) return 'NULL';
+      if(typeof v==='object') return JSON.stringify(v);
+      return String(v);
+    },
+    pick(id){
+      const s=this.samples.find(x=>x.id===id);
+      if(!s) return;
+      this.sample=id;
+      this.sql=s.sql;
+      this.sqlErr='';
+      this.rows=[];this.cols=[];this.lastSql='';
+    },
+    async resetDB(){
+      if(this.busy||!this._exec) return;
+      this.busy=true;this.sqlErr='';this.err='';
+      try{
+        for(const t of ['hero','customers','orders','members']){
+          try{ await this._exec(this._db,`DROP TABLE IF EXISTS ${t}`,{safety:false}) }catch(_){}
+        }
+        for(const stmt of this._seed) await this._exec(this._db,stmt,{safety:false});
+        this.rows=[];this.cols=[];this.lastSql='';
+      }catch(e){
+        this.err=String(e.message||e).slice(0,200);
+      }finally{
+        this.busy=false;
+      }
+    },
+    async run(){
+      if(this.busy||this.status!=='ready') return;
+      const text=this.sql.trim();
+      if(!text) return;
+      this.busy=true;this.sqlErr='';this.rows=[];this.cols=[];
+      const t0=performance.now();
+      try{
+        const stmts=(this._split?this._split(text):[text]).filter(s=>s&&s.trim());
+        let res=null;
+        for(const s of stmts){
+          res=await this._exec(this._db,s,{safety:false});
+        }
+        const ms=performance.now()-t0;
+        this.elapsed=Math.round(ms*10)/10;
+
+        const cols=Array.isArray(res&&res.columns)?res.columns:[];
+        let rows=Array.isArray(res&&res.rows)?res.rows:[];
+        rows=rows.map(r=>{
+          if(Array.isArray(r)){ const o={}; cols.forEach((c,i)=>o[c]=r[i]); return o }
+          return r||{};
+        });
+        this.rows=rows;
+        this.cols=cols;
+        this.lastSql=text;
+        this.stmtCount=stmts.length;
+      }catch(e){
+        this.sqlErr=String(e.message||e).slice(0,300);
+        this.lastSql=text;
+      }finally{
+        this.busy=false;
+      }
+    },
+    async initPlay(){
+      try{
+        const [wasmMod,sqlMod]=await Promise.all([
+          import('./jsql-wasm/browser.js'),
+          import('./jsql-sql.browser.js'),
+        ]);
+        const JSQL=wasmMod.JSQL||wasmMod.default;
+        this._exec=sqlMod.executeSQL;
+        this._split=sqlMod.splitStatements;
+        const db=new JSQL();
+        await db.start();
+        this._db=db;
+        for(const stmt of this._seed) await this._exec(db,stmt,{safety:false});
+        this.status='ready';
+        this.pick('basic');
+        await this.run();
+      }catch(e){
+        this.status='error';
+        this.err=String(e&&e.message||e).slice(0,220);
+      }
+    },
+  },
+  mounted(){
+    const io=new IntersectionObserver(es=>es.forEach(e=>{
+      if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}
+    }),{threshold:.12});
+    document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+    const bio=new IntersectionObserver(es=>es.forEach(e=>{
+      if(e.isIntersecting){this.benchOn=true;bio.disconnect()}
+    }),{threshold:.3});
+    bio.observe(this.$refs.benchEl);
+    this.typeLoop();
+    this.initPlay();
+    this.fetchNpmData();
+  },
+}).mount('#app');
+</script>
+</body>
+</html>
